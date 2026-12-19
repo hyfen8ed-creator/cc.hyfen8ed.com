@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="hyFen8ed CC">
+  <meta name="description" content="hyFen8ed Chord Charts — Charts. Setlists. Rehearse. Write, import PDF & Ultimate Guitar charts, transpose live with capo shapes, arrange song forms, and export ChordPro (.pro) for SongBookPro.">
+
+  <title>hyFen8ed Chord Charts — Charts. Setlists. Rehearse.</title>
+
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <!-- Global Drop Overlay for Instant PDF / .pro / .txt Drag & Drop Anywhere -->
+  <div id="global-drop-veil" class="drop-veil" hidden aria-hidden="true">
+    <div class="drop-veil-box">
+      <div class="drop-veil-badge">[CC]</div>
+      <h2>Drop Chart to Parse Instantly</h2>
+      <p>Supports Ultimate Guitar PDFs, SongBookPro <code>.pro</code> / <code>.cho</code>, or plain text chord sheets</p>
+    </div>
+  </div>
+
+  <!-- Top Studio Header (Hidden during Print) -->
+  <header class="topbar no-print">
+    <div class="topbar-brand">
+      <img src="/icons/icon.svg" alt="" width="34" height="34" class="brand-logo">
+      <div>
+        <div class="brand-name-row">
+          <span class="brand-hyfen">hyFen8ed</span>
+          <span class="brand-title">CHORD CHARTS</span>
+          <span class="offline-pill" id="pwa-status-pill" title="Works 100% offline">OFFLINE READY</span>
+        </div>
+        <p class="brand-sub">Charts. Setlists. Rehearse. · Standard Tuning &amp; SongBookPro Studio</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-ghost" id="btn-open-import" title="Import PDF, Ultimate Guitar text, or .pro file">
+        <span>Import PDF / UG</span>
+      </button>
+      <button type="button" class="btn btn-ghost" id="btn-rehearse-mode" aria-pressed="false" title="Toggle distraction-free Stage Rehearsal mode">
+        <span>Rehearse View</span>
+      </button>
+      <button type="button" class="btn btn-ghost" id="btn-print-pdf" title="Export or print clean paginated PDF chart">
+        <span>Export PDF</span>
+      </button>
+      <button type="button" class="btn btn-primary" id="btn-export-sbp" title="Export .pro file for SongBookPro (add to sbp)">
+        <span>Export .pro (SBP)</span>
+      </button>
+      <button type="button" class="btn btn-accent-outline" id="btn-install-pwa" hidden>
+        <span>Install App</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile / Tablet Pane Switcher (< 1100px) -->
+  <nav class="mobile-tabs no-print" aria-label="Workspace panels">
+    <button type="button" class="mobile-tab" data-pane-target="left">Library &amp; Editor</button>
+    <button type="button" class="mobile-tab is-active" data-pane-target="center">Live Chart</button>
+    <button type="button" class="mobile-tab" data-pane-target="right">Transpose &amp; Form</button>
+  </nav>
+
+  <!-- 3-Pane Assemble-Style Studio Workspace -->
+  <main class="studio-grid" id="studio-grid">
+
+    <!-- ================= LEFT PANE: LIBRARY, SETLISTS & SOURCE EDITOR ================= -->
+    <aside class="pane pane-left no-print" id="pane-left" aria-label="Library and ChordPro Editor">
+      <div class="subtabs" role="tablist" aria-label="Left panel mode">
+        <button type="button" role="tab" aria-selected="true" class="subtab is-active" id="tab-btn-editor" data-left-tab="editor">
+          Write / Edit
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="subtab" id="tab-btn-library" data-left-tab="library">
+          Songs (<span id="song-count-badge">0</span>)
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="subtab" id="tab-btn-setlists" data-left-tab="setlists">
+          Setlists
+        </button>
+      </div>
+
+      <!-- Left Tab 1: Raw ChordPro Editor -->
+      <section class="left-panel-view" id="left-view-editor" role="tabpanel" aria-labelledby="tab-btn-editor">
+        <div class="meta-quick-grid">
+          <label class="field-label">
+            <span>Song Title</span>
+            <input type="text" id="input-meta-title" class="input" placeholder="Song Title">
+          </label>
+          <label class="field-label">
+            <span>Artist</span>
+            <input type="text" id="input-meta-artist" class="input" placeholder="Kyle Holloway">
+          </label>
+          <label class="field-label">
+            <span>Tempo (BPM)</span>
+            <input type="text" id="input-meta-tempo" class="input" inputmode="numeric" placeholder="96">
+          </label>
+          <label class="field-label">
+            <span>Time Sig</span>
+            <input type="text" id="input-meta-time" class="input" placeholder="4/4">
+          </label>
+        </div>
+
+        <div class="editor-quick-bar" aria-label="Quick ChordPro helpers">
+          <button type="button" class="chip-btn" data-insert-snippet="{c: Verse 1}&#10;">+ Verse</button>
+          <button type="button" class="chip-btn" data-insert-snippet="{c: Chorus}&#10;">+ Chorus</button>
+          <button type="button" class="chip-btn" data-insert-snippet="{c: Bridge}&#10;">+ Bridge</button>
+          <button type="button" class="chip-btn" data-insert-snippet="[]">+ [Chord]</button>
+          <button type="button" class="chip-btn chip-btn-lime" id="btn-auto-convert-ug" title="Convert chords-over-lyrics lines into inline [Chord]lyric ChordPro">
+            Convert UG Lines → ChordPro
+          </button>
+        </div>
+
+        <label for="chordpro-textarea" class="sr-only">ChordPro Chart Source</label>
+        <textarea
+          id="chordpro-textarea"
+          class="chordpro-editor"
+          spellcheck="false"
+          placeholder="{title: My New Song}&#10;{artist: Kyle Holloway}&#10;{key: G}&#10;&#10;{c: Verse 1}&#10;[G]Write lyrics with [Cadd9]chords in brackets, or paste Ultimate Guitar tabs and click Convert..."
+        ></textarea>
+
+        <div class="editor-footer-bar">
+          <span class="save-indicator" id="save-indicator">Saved offline</span>
+          <div class="editor-footer-btns">
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-new-song">+ New Chart</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-duplicate-song">Duplicate</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Left Tab 2: Song Library -->
+      <section class="left-panel-view" id="left-view-library" role="tabpanel" aria-labelledby="tab-btn-library" hidden>
+        <div class="library-toolbar">
+          <input type="search" id="input-search-songs" class="input" placeholder="Search songs, chords, lyrics..." aria-label="Search song library">
+          <button type="button" class="btn btn-sm btn-primary" id="btn-new-song-lib">+ New</button>
+        </div>
+        <ul class="song-list" id="song-library-list"></ul>
+        <div class="library-backup-bar">
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-backup-json">Backup Library (.json)</button>
+          <label class="btn btn-sm btn-ghost file-btn-label">
+            <span>Restore JSON</span>
+            <input type="file" id="input-restore-json" accept=".json" hidden>
+          </label>
+        </div>
+      </section>
+
+      <!-- Left Tab 3: Setlist Builder -->
+      <section class="left-panel-view" id="left-view-setlists" role="tabpanel" aria-labelledby="tab-btn-setlists" hidden>
+        <div class="setlist-header-bar">
+          <label for="select-active-setlist" class="sr-only">Active Setlist</label>
+          <select id="select-active-setlist" class="select"></select>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-new-setlist">+ Setlist</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-delete-setlist" title="Delete active setlist">Delete</button>
+        </div>
+
+        <div class="setlist-add-song-row">
+          <label for="select-add-to-setlist" class="sr-only">Add song to setlist</label>
+          <select id="select-add-to-setlist" class="select"></select>
+          <button type="button" class="btn btn-sm btn-accent-outline" id="btn-add-song-to-setlist">+ Add Song</button>
+        </div>
+
+        <ol class="setlist-items" id="setlist-songs-list"></ol>
+      </section>
+    </aside>
+
+    <!-- ================= CENTER PANE: LIVE STAGE CHART & PRINT SHEET ================= -->
+    <section class="pane pane-center" id="pane-center" aria-label="Live Chord Chart">
+      <!-- Stage Controls Bar (No Print) -->
+      <div class="stage-toolbar no-print">
+        <div class="stage-nav-group" id="setlist-stepper" hidden>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-prev-set-song">← Prev</button>
+          <span class="setlist-pos-label" id="setlist-pos-label">Setlist 1/4</span>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-next-set-song">Next →</button>
+        </div>
+
+        <div class="stage-view-controls">
+          <label class="inline-control" title="Stage & PDF Font Size">
+            <span>Size</span>
+            <input type="range" id="range-font-size" min="14" max="30" value="19">
+            <span id="label-font-size" class="mono-val">19px</span>
+          </label>
+
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-toggle-columns" aria-pressed="false" title="Toggle 2-column compact stage/print layout">
+            1 Col
+          </button>
+
+          <div class="autoscroll-group">
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-autoscroll" aria-pressed="false">
+              Auto-Scroll
+            </button>
+            <input type="range" id="range-scroll-speed" min="1" max="8" value="3" aria-label="Auto-scroll speed" title="Auto-scroll speed">
+          </div>
+        </div>
+      </div>
+
+      <!-- Printable / Stage Sheet Surface -->
+      <article class="chart-sheet" id="chart-sheet">
+        <header class="sheet-header">
+          <div class="sheet-title-block">
+            <h1 id="sheet-title">Too Much</h1>
+            <p class="sheet-artist" id="sheet-artist">Kyle Holloway</p>
+          </div>
+
+          <div class="sheet-badges">
+            <div class="key-capo-card">
+              <div class="kv-pill">
+                <span class="kv-label">SUNG KEY</span>
+                <strong class="kv-val" id="badge-sung-key">G</strong>
+              </div>
+              <div class="kv-pill kv-pill-capo" id="badge-capo-wrap">
+                <span class="kv-label" id="badge-capo-label">NO CAPO</span>
+                <strong class="kv-val" id="badge-play-shapes">G Shapes</strong>
+              </div>
+              <div class="kv-pill" id="badge-tempo-wrap">
+                <span class="kv-label">TEMPO</span>
+                <strong class="kv-val" id="badge-tempo">96 BPM · 4/4</strong>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- Active Song Form Pill Strip -->
+        <div class="sheet-form-strip" id="sheet-form-strip" aria-label="Song form Roadmap"></div>
+
+        <!-- Global Instrument / Performance Cues -->
+        <div class="sheet-global-notes" id="sheet-global-notes"></div>
+
+        <!-- Rendered Sections & Chord-Over-Lyric Clusters -->
+        <div class="sheet-sections" id="sheet-sections"></div>
+
+        <!-- Bottom Song Chord Fretboard Summary (Toggleable for Stage & PDF Print) -->
+        <footer class="sheet-chord-footer" id="sheet-chord-footer">
+          <div class="sheet-chord-footer-title">CHORD SHAPES (<span id="footer-shape-mode-label">Standard Tuning E A D G B E</span>)</div>
+          <div class="sheet-chord-diagrams" id="sheet-chord-diagrams"></div>
+        </footer>
+      </article>
+    </section>
+
+    <!-- ================= RIGHT PANE: TRANSPOSE, CAPO, FORM, PALETTE & NOTES ================= -->
+    <aside class="pane pane-right no-print" id="pane-right" aria-label="Musical Inspector">
+
+      <!-- 1. Instant Key Picker -->
+      <section class="inspector-card">
+        <div class="card-head">
+          <h2>Key &amp; Transposition</h2>
+          <div class="pill-toggle-group" role="group" aria-label="Accidental spelling">
+            <button type="button" class="mini-toggle is-active" data-accidental="auto">Auto</button>
+            <button type="button" class="mini-toggle" data-accidental="sharps">♯</button>
+            <button type="button" class="mini-toggle" data-accidental="flats">♭</button>
+          </div>
+        </div>
+
+        <div class="key-grid" id="key-picker-grid" role="group" aria-label="Select sung key"></div>
+
+        <div class="semitone-row">
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-semi-down">-1 Semitone</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-key-reset">Original Key</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-semi-up">+1 Semitone</button>
+        </div>
+      </section>
+
+      <!-- 2. Capo Shapes Alongside Sung Key -->
+      <section class="inspector-card">
+        <div class="card-head">
+          <h2>Capo &amp; Cowboy Shapes</h2>
+          <span class="subtle-tag" id="capo-summary-tag">Capo 0</span>
+        </div>
+
+        <div class="capo-stepper-row">
+          <label for="select-capo" class="sr-only">Capo Fret</label>
+          <select id="select-capo" class="select">
+            <option value="0">No Capo (Open)</option>
+            <option value="1">Capo 1</option>
+            <option value="2">Capo 2</option>
+            <option value="3">Capo 3</option>
+            <option value="4">Capo 4</option>
+            <option value="5">Capo 5</option>
+            <option value="6">Capo 6</option>
+            <option value="7">Capo 7</option>
+            <option value="8">Capo 8</option>
+            <option value="9">Capo 9</option>
+          </select>
+
+          <label for="select-capo-display" class="sr-only">Capo Chart Display</label>
+          <select id="select-capo-display" class="select" title="Choose how chords appear when a capo is active">
+            <option value="shapes">Show Capo Shapes (Guitarist)</option>
+            <option value="dual">Show Both: Shape (Sung)</option>
+            <option value="concert">Show Concert / Sung Key</option>
+          </select>
+        </div>
+
+        <div class="capo-suggestions" id="capo-suggestions" aria-label="Recommended open cowboy chord capo positions"></div>
+      </section>
+
+      <!-- 3. Chord Voicing Display -->
+      <section class="inspector-card">
+        <div class="card-head">
+          <h2>Chord Voicing Display</h2>
+        </div>
+        <div class="voicing-grid" role="group" aria-label="Chord voicing display">
+          <button type="button" class="voicing-btn is-active" data-voicing="full">Full Chords</button>
+          <button type="button" class="voicing-btn" data-voicing="root">Root Only</button>
+          <button type="button" class="voicing-btn" data-voicing="bass">Bass Only</button>
+          <button type="button" class="voicing-btn" data-voicing="nashville">Numbers (1-4-5)</button>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk-show-diagrams" checked>
+          <span>Show guitar fretboard diagrams on chart &amp; PDF</span>
+        </label>
+      </section>
+
+      <!-- 4. Custom Song Forms (Non-destructive Reorder / Repeat) -->
+      <section class="inspector-card">
+        <div class="card-head">
+          <h2>Custom Song Form</h2>
+          <button type="button" class="link-btn" id="btn-reset-form">Reset Form</button>
+        </div>
+        <p class="card-hint">Reorder or repeat sections for live performance without altering raw lyrics.</p>
+        <ul class="form-builder-list" id="form-builder-list"></ul>
+        <div class="form-add-row">
+          <label for="select-add-section-form" class="sr-only">Repeat section in song form</label>
+          <select id="select-add-section-form" class="select"></select>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-append-form-sec">+ Repeat</button>
+        </div>
+      </section>
+
+      <!-- 5. Chord Palette & Acoustic Playback -->
+      <section class="inspector-card">
+        <div class="card-head">
+          <h2>Chord Palette &amp; Playback</h2>
+          <span class="subtle-tag">Click to hear</span>
+        </div>
+        <div class="palette-grid" id="key-palette-grid"></div>
+        <div class="active-chord-preview" id="active-chord-preview">
+          <div id="preview-svg-slot"></div>
+          <div class="preview-info">
+            <strong id="preview-chord-name">G</strong>
+            <span id="preview-chord-hint">Standard Tuning · Tap any chord on the chart or palette to strum</span>
+            <div class="preview-btns">
+              <button type="button" class="btn btn-sm btn-accent-outline" id="btn-strum-preview">🔊 Strum</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-insert-preview-chord">+ Insert at Cursor</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Instrument-Specific Notes -->
+      <section class="inspector-card">
+        <div class="card-head">
+          <h2>Instrument Notes</h2>
+          <label for="select-instrument-filter" class="sr-only">Filter notes by instrument</label>
+          <select id="select-instrument-filter" class="select select-sm">
+            <option value="all">All Instruments</option>
+            <option value="guitar">Acoustic Guitar</option>
+            <option value="vocals">Vocals</option>
+            <option value="bass">Bass</option>
+            <option value="keys">Keys</option>
+            <option value="drums">Drums</option>
+          </select>
+        </div>
+        <ul class="notes-list" id="instrument-notes-list"></ul>
+        <form id="form-add-note" class="note-add-form">
+          <select id="select-new-note-inst" class="select select-sm" aria-label="Instrument for new note">
+            <option value="guitar">Guitar</option>
+            <option value="vocals">Vocals</option>
+            <option value="bass">Bass</option>
+            <option value="keys">Keys</option>
+            <option value="drums">Drums</option>
+            <option value="all">All Band</option>
+          </select>
+          <input type="text" id="input-new-note-text" class="input" placeholder="Add cue, strum pocket, or reminder..." required>
+          <button type="submit" class="btn btn-sm btn-primary">Add</button>
+        </form>
+      </section>
+
+    </aside>
+  </main>
+
+  <!-- ================= NATIVE ACCESSIBLE MODAL DIALOGS ================= -->
+
+  <!-- 1. Import PDF / Ultimate Guitar / ChordPro Modal -->
+  <dialog id="dialog-import" closedby="any" aria-labelledby="dialog-import-title">
+    <div class="modal-shell">
+      <div class="modal-header">
+        <h1 id="dialog-import-title">Import Chart in Seconds</h1>
+        <form method="dialog">
+          <button type="submit" class="icon-close-btn" aria-label="Close import dialog">✕</button>
+        </form>
+      </div>
+
+      <p class="modal-desc">
+        Drop an Ultimate Guitar / SongSelect PDF, a SongBookPro <code>.pro</code> / <code>.cho</code> file, or paste raw chords-over-lyrics below. Chords and lyrics are aligned and converted to ChordPro automatically.
+      </p>
+
+      <label class="dropzone-card" id="modal-dropzone">
+        <input type="file" id="input-import-file" accept=".pdf,.pro,.cho,.chordpro,.txt" hidden>
+        <span class="dropzone-title">Drop PDF, .pro, or .txt File Here</span>
+        <span class="dropzone-sub">or click to browse from your computer</span>
+      </label>
+
+      <div class="paste-import-block">
+        <label for="textarea-paste-import" class="field-label">
+          <span>Or Paste Raw Chords &amp; Lyrics (Ultimate Guitar / PraiseCharts / Plain Text)</span>
+        </label>
+        <textarea
+          id="textarea-paste-import"
+          class="paste-textarea"
+          rows="7"
+          placeholder="Capo 2&#10;&#10;[Verse 1]&#10;Am                G&#10;Remember running to my room hurting&#10;D                 Am&#10;Back when I was about thirteen..."
+        ></textarea>
+      </div>
+
+      <div class="modal-status" id="import-status-msg" aria-live="polite"></div>
+
+      <div class="modal-actions">
+        <form method="dialog">
+          <button type="submit" class="btn btn-ghost" value="cancel">Cancel</button>
+        </form>
+        <button type="button" class="btn btn-primary" id="btn-confirm-paste-import" autofocus>
+          Parse &amp; Create Chart
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 2. Export SongBookPro (.pro) Modal -->
+  <dialog id="dialog-export-sbp" closedby="any" aria-labelledby="dialog-export-title">
+    <div class="modal-shell">
+      <div class="modal-header">
+        <h1 id="dialog-export-title">Export ChordPro (.pro) for SongBookPro</h1>
+        <form method="dialog">
+          <button type="submit" class="icon-close-btn" aria-label="Close export dialog">✕</button>
+        </form>
+      </div>
+
+      <p class="modal-desc">
+        Exports clean <code>.pro</code> formatting ready for instant batch import into <strong>SongBookPro</strong> (<code>Desktop\add to sbp</code>).
+      </p>
+
+      <div class="export-options">
+        <label class="radio-card">
+          <input type="radio" name="sbp-key-mode" value="capo-shapes" checked>
+          <div>
+            <strong>Guitarist Capo Shapes + <code>{capo}</code> Tag (Recommended for SBP)</strong>
+            <span>Writes playable open shapes alongside your active capo fret so SongBookPro matches your fretboard.</span>
+          </div>
+        </label>
+        <label class="radio-card">
+          <input type="radio" name="sbp-key-mode" value="concert">
+          <div>
+            <strong>Concert / Sung Key Chords</strong>
+            <span>Writes actual concert-pitch chords in the active transposed key.</span>
+          </div>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk-export-custom-form" checked>
+          <span>Expand active Custom Song Form order into exported <code>.pro</code> file</span>
+        </label>
+      </div>
+
+      <pre class="sbp-preview-box" id="sbp-export-preview"></pre>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="btn-copy-sbp-clipboard">Copy ChordPro Text</button>
+        <button type="button" class="btn btn-primary" id="btn-save-pro-file" autofocus>Save .pro File</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 3. Install PWA Helper Dialog (iOS / Manual fallback) -->
+  <dialog id="dialog-install-help" closedby="any" aria-labelledby="dialog-install-title">
+    <div class="modal-shell">
+      <div class="modal-header">
+        <h1 id="dialog-install-title">Install hyFen8ed Chord Charts</h1>
+        <form method="dialog">
+          <button type="submit" class="icon-close-btn" aria-label="Close install instructions">✕</button>
+        </form>
+      </div>
+      <p class="modal-desc">
+        Install <strong>cc.hyfen8ed.com</strong> as a standalone offline app on any device:
+      </p>
+      <ul class="install-steps-list">
+        <li><strong>Windows (Chrome / Edge):</strong> Click the <em>Install hyFen8ed Chord Charts</em> icon on the right side of the address bar.</li>
+        <li><strong>iPad / iPhone (Safari):</strong> Tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.</li>
+        <li><strong>Android (Chrome):</strong> Tap the <strong>⋮</strong> menu → <strong>Install app</strong>.</li>
+      </ul>
+      <div class="modal-actions">
+        <form method="dialog">
+          <button type="submit" class="btn btn-primary" autofocus>Got It</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite" hidden></div>
+
+  <!-- Scripts (100% Local Offline Bundle) -->
+  <script src="/vendor/pdfjs/pdf.min.js"></script>
+  <script src="/js/chordEngine.js"></script>
+  <script src="/js/audioFretboard.js"></script>
+  <script src="/js/starterSongs.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
