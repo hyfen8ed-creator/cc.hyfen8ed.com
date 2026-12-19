@@ -353,6 +353,34 @@
       break;
     }
 
+    const capNum = parseInt(detectedCapo, 10) || 0;
+
+    // Infer shape key from first chord if no explicit Key header was present
+    let firstRawChord = null;
+    for (let k = i; k < lines.length; k++) {
+      const lt = lines[k].trim();
+      if (isChordLine(lt)) {
+        const tok = lt.replace(/[||:∕/\\]+/g, ' ').trim().split(/\s+/)[0];
+        const cleanTok = tok ? tok.replace(/^[(\[]|[)\]]$/g, '') : '';
+        if (parseChord(cleanTok) && cleanTok !== 'N.C.') {
+          firstRawChord = cleanTok;
+          break;
+        }
+      }
+    }
+
+    // Ultimate Guitar / plain-text tabs with "Capo N" write fretboard shapes relative to the capo.
+    // Normalize chords +N semitones to true Concert (Sung) Key so Sung Key, Capo Shapes, Bass/Keys, and Audio all align!
+    if (!detectedKey && firstRawChord) {
+      const pFirst = parseChord(firstRawChord);
+      if (pFirst) {
+        const shapeRoot = pFirst.root + (pFirst.isMinor ? 'm' : '');
+        detectedKey = capNum > 0 ? transposeChord(shapeRoot, capNum, false) : shapeRoot;
+      }
+    }
+    const useConcertFlats = shouldUseFlats(detectedKey, 'auto');
+    const liftChord = (ch) => (capNum > 0 ? transposeChord(ch, capNum, useConcertFlats) : ch);
+
     if (title) output.push(`{title: ${title}}`);
     if (artist) output.push(`{artist: ${artist}}`);
     if (detectedKey) output.push(`{key: ${detectedKey}}`);
@@ -379,6 +407,13 @@
 
       // Check if this is a chord line
       if (isChordLine(line)) {
+        const liftedLine = capNum > 0
+          ? line.replace(/\S+/g, (tok) => {
+              const clean = tok.replace(/^\[|\]$/g, '');
+              return parseChord(clean) ? liftChord(clean) : tok;
+            })
+          : line;
+
         const nextLine = i + 1 < lines.length ? lines[i + 1] : '';
         const nextTrim = nextLine.trim();
         if (
@@ -387,11 +422,11 @@
           !SECTION_HEADER_REGEX.test(nextTrim) &&
           !/^\{.*\}$/.test(nextTrim)
         ) {
-          output.push(mergeChordsOverLyrics(line, nextLine));
+          output.push(mergeChordsOverLyrics(liftedLine, nextLine));
           i++; // consumed the lyric line
         } else {
           // Pure instrumental / intro chord bar line
-          const chordTokens = line.replace(/(\S+)/g, (tok) => {
+          const chordTokens = liftedLine.replace(/(\S+)/g, (tok) => {
             if (tok === '|' || tok === '/' || /^x[0-9]+$/i.test(tok)) return tok;
             const clean = tok.replace(/^\[|\]$/g, '');
             return parseChord(clean) ? `[${clean}]` : tok;
