@@ -412,7 +412,7 @@
    * Preserves exact horizontal character spacing so chords sit directly over their target words!
    */
   async function extractPdfToChordPro(arrayBuffer, filename = '') {
-    const pdfjsLib = global.pdfjsLib;
+    const pdfjsLib = global.pdfjsLib || global['pdfjs-dist/build/pdf'];
     if (!pdfjsLib) {
       throw new Error('Offline PDF parser (PDF.js) is not loaded.');
     }
@@ -424,7 +424,7 @@
 
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
       const page = await pdf.getPage(pageNum);
-      const textContent = await page.getContent ? await page.getTextContent() : await page.getTextContent();
+      const textContent = await page.getTextContent();
 
       // Group text items by approximate Y coordinate (within 3.5pt tolerance)
       const rows = [];
@@ -470,13 +470,11 @@
           if (lineStr.length < targetCol) {
             lineStr = lineStr.padEnd(targetCol, ' ');
           } else if (lineStr.length > 0 && !lineStr.endsWith(' ') && !it.str.startsWith(' ')) {
-            // Add single space if items had noticeable gap
             if (targetCol > lineStr.length) lineStr += ' ';
           }
           lineStr += it.str;
         }
 
-        // Filter common PDF page footers
         const trimmed = lineStr.trim();
         if (/^Page\s+[0-9]+\s*(of|\/)\s*[0-9]+$/i.test(trimmed)) continue;
         allLines.push(lineStr.trimEnd());
@@ -484,11 +482,16 @@
       if (pageNum < pdf.numPages) allLines.push('');
     }
 
+    const nonEmptyCount = allLines.filter((l) => l.trim().length > 0).length;
+    if (nonEmptyCount === 0) {
+      throw new Error('This PDF contains flattened vector/image curves with no selectable text layer. Paste raw text or drop a text-selectable PDF.');
+    }
+
     const baseTitle = filename
       ? filename.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
       : 'Imported Chart';
 
-    return convertRawToChordPro(allLines.join('\n'), { title: baseTitle });
+    return convertRawToChordPro(allLines.join('\n'), { title: baseTitle, artist: 'Kyle Holloway' });
   }
 
   /**

@@ -426,7 +426,7 @@
             });
 
             pair.appendChild(chordBtn);
-          } else if (line.segments.some((s) => s.chord)) {
+          } else if (line.type !== 'chords-only' && line.segments.some((s) => s.chord)) {
             // Empty chord spacer so lyrics on lines with chords align cleanly along the baseline
             const emptyTop = document.createElement('span');
             emptyTop.className = 'chord-above';
@@ -435,14 +435,16 @@
             pair.appendChild(emptyTop);
           }
 
-          if (seg.lyric) {
+          if (seg.lyric && line.type !== 'chords-only') {
             const lyr = document.createElement('span');
             lyr.className = 'lyric-below';
             lyr.textContent = seg.lyric;
             pair.appendChild(lyr);
           }
 
-          lineDiv.appendChild(pair);
+          if (pair.childNodes.length > 0) {
+            lineDiv.appendChild(pair);
+          }
         }
 
         secEl.appendChild(lineDiv);
