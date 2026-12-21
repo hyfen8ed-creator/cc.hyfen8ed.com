@@ -2,7 +2,7 @@
    hyFen8ed Chord Charts (cc.hyfen8ed.com) — Offline-First Service Worker
    ========================================================================== */
 
-const CACHE_NAME = 'hyfen8ed-cc-v1.0.1';
+const CACHE_NAME = 'hyfen8ed-cc-v1.1.0';
 const APP_SHELL = [
   './',
   './index.html',

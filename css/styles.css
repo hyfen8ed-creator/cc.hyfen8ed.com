@@ -1549,3 +1549,192 @@ dialog::backdrop {
     fill: #222222 !important;
   }
 }
+
+/* ================= SETTINGS & EDITABLE FOOT PEDAL CONTROLLER ================= */
+.pedal-pill {
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.pedal-pill.is-off {
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  border-color: var(--border);
+  opacity: 0.75;
+}
+
+.settings-modal-shell {
+  max-height: min(88svh, 760px);
+  overflow-y: auto;
+}
+
+#dialog-settings {
+  max-width: min(680px, 95vw);
+}
+
+.pedal-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.pedal-master-toggle strong {
+  color: var(--text-pure);
+}
+
+.pedal-presets-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label-inline {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.pedal-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pedal-mappings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pedal-bindings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pedal-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1.1fr) minmax(135px, 1.2fr) minmax(165px, 1.6fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.pedal-row.is-learning {
+  border-color: var(--lime);
+  box-shadow: var(--lime-glow);
+  background: rgba(0, 253, 5, 0.07);
+}
+
+.pedal-row.is-triggered {
+  border-color: var(--lime);
+  background: rgba(0, 253, 5, 0.14);
+}
+
+.pedal-learn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--bg-input);
+  color: var(--lime);
+  border: 1px solid var(--lime-border);
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+
+.pedal-learn-btn:hover {
+  background: var(--lime-dim);
+}
+
+.pedal-row.is-learning .pedal-learn-btn {
+  background: var(--lime);
+  color: #000000;
+}
+
+.pedal-learn-tag {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.pedal-behavior-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.pedal-behavior-grid input[type="range"] {
+  accent-color: var(--lime);
+  width: 100%;
+}
+
+.pedal-checkboxes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pedal-test-monitor {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  background: #050905;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.pedal-test-monitor.is-flash {
+  border-color: var(--lime);
+  color: var(--lime);
+  box-shadow: var(--lime-glow);
+}
+
+.pedal-test-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #3a4a3a;
+  flex-shrink: 0;
+}
+
+.pedal-test-monitor.is-flash .pedal-test-dot {
+  background: var(--lime);
+  box-shadow: 0 0 10px var(--lime);
+}
+
+@media (max-width: 640px) {
+  .pedal-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pedal-behavior-grid {
+    grid-template-columns: 1fr;
+  }
+}

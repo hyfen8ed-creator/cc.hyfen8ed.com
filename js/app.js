@@ -12,8 +12,59 @@
   const STORAGE_KEYS = {
     SONGS: 'hyfen8ed_cc_songs_v1',
     SETLISTS: 'hyfen8ed_cc_setlists_v1',
-    PREFS: 'hyfen8ed_cc_prefs_v1'
+    PREFS: 'hyfen8ed_cc_prefs_v1',
+    PEDAL: 'hyfen8ed_cc_pedal_v1'
   };
+
+  const PEDAL_ACTIONS = [
+    { value: 'scroll-down', label: 'Scroll Down' },
+    { value: 'scroll-up', label: 'Scroll Up' },
+    { value: 'next-section', label: 'Next Section (Verse / Chorus)' },
+    { value: 'prev-section', label: 'Previous Section' },
+    { value: 'next-song', label: 'Next Song (Setlist / Library)' },
+    { value: 'prev-song', label: 'Previous Song (Setlist / Library)' },
+    { value: 'toggle-autoscroll', label: 'Toggle Auto-Scroll (Play / Pause)' },
+    { value: 'toggle-rehearse', label: 'Toggle Rehearse Fullscreen View' },
+    { value: 'strum-chord', label: 'Strum Preview Chord' },
+    { value: 'none', label: 'Disabled (None)' }
+  ];
+
+  const PEDAL_PRESETS = {
+    'pgup-pgdn': [
+      { id: 'sw-1', label: 'Left Pedal', triggerCode: 'key:PageUp', triggerDisplay: 'PageUp', action: 'scroll-up' },
+      { id: 'sw-2', label: 'Right Pedal', triggerCode: 'key:PageDown', triggerDisplay: 'PageDown', action: 'scroll-down' }
+    ],
+    'up-down': [
+      { id: 'sw-1', label: 'Left Pedal', triggerCode: 'key:ArrowUp', triggerDisplay: 'ArrowUp', action: 'scroll-up' },
+      { id: 'sw-2', label: 'Right Pedal', triggerCode: 'key:ArrowDown', triggerDisplay: 'ArrowDown', action: 'scroll-down' }
+    ],
+    'left-right': [
+      { id: 'sw-1', label: 'Left Pedal', triggerCode: 'key:ArrowLeft', triggerDisplay: 'ArrowLeft', action: 'scroll-up' },
+      { id: 'sw-2', label: 'Right Pedal', triggerCode: 'key:ArrowRight', triggerDisplay: 'ArrowRight', action: 'scroll-down' }
+    ],
+    'space-back': [
+      { id: 'sw-1', label: 'Back Switch', triggerCode: 'key:Backspace', triggerDisplay: 'Backspace', action: 'scroll-up' },
+      { id: 'sw-2', label: 'Main Pedal', triggerCode: 'key:Space', triggerDisplay: 'Space', action: 'scroll-down' }
+    ],
+    '4-switch': [
+      { id: 'sw-1', label: 'Pedal 1 (Up)', triggerCode: 'key:PageUp', triggerDisplay: 'PageUp', action: 'scroll-up' },
+      { id: 'sw-2', label: 'Pedal 2 (Down)', triggerCode: 'key:PageDown', triggerDisplay: 'PageDown', action: 'scroll-down' },
+      { id: 'sw-3', label: 'Pedal 3 (Prev)', triggerCode: 'key:ArrowLeft', triggerDisplay: 'ArrowLeft', action: 'prev-song' },
+      { id: 'sw-4', label: 'Pedal 4 (Next)', triggerCode: 'key:ArrowRight', triggerDisplay: 'ArrowRight', action: 'next-song' }
+    ]
+  };
+
+  function getDefaultPedalConfig() {
+    return {
+      enabled: true,
+      scrollStepPct: 65,
+      debounceMs: 180,
+      smoothScroll: true,
+      wrapSetlistAtEdges: true,
+      showHudToast: true,
+      bindings: structuredClone(PEDAL_PRESETS['4-switch'])
+    };
+  }
 
   // Application State
   const state = {
@@ -34,20 +85,25 @@
     selectedPreviewChord: 'G',
     autoScrollActive: false,
     autoScrollSpeed: 3,
-    deferredInstallPrompt: null
+    deferredInstallPrompt: null,
+    pedal: getDefaultPedalConfig(),
+    learningSwitchId: null,
+    midiConnected: false
   };
 
   let autoScrollRaf = null;
   let autoScrollAccum = 0;
   let toastTimer = null;
+  let pedalLastTriggerTs = 0;
+  let pedalFlashTimer = null;
 
   // DOM Cache
   const el = {};
 
   function cacheDom() {
     const ids = [
-      'studio-grid', 'global-drop-veil', 'pwa-status-pill',
-      'btn-open-import', 'btn-rehearse-mode', 'btn-print-pdf', 'btn-export-sbp', 'btn-install-pwa',
+      'studio-grid', 'global-drop-veil', 'pwa-status-pill', 'pedal-status-pill',
+      'btn-open-import', 'btn-rehearse-mode', 'btn-print-pdf', 'btn-open-settings', 'btn-export-sbp', 'btn-install-pwa',
       'tab-btn-editor', 'tab-btn-library', 'tab-btn-setlists',
       'left-view-editor', 'left-view-library', 'left-view-setlists', 'song-count-badge',
       'input-meta-title', 'input-meta-artist', 'input-meta-tempo', 'input-meta-time',
@@ -69,7 +125,12 @@
       'select-instrument-filter', 'instrument-notes-list', 'form-add-note', 'select-new-note-inst', 'input-new-note-text',
       'dialog-import', 'modal-dropzone', 'input-import-file', 'textarea-paste-import', 'import-status-msg', 'btn-confirm-paste-import',
       'dialog-export-sbp', 'chk-export-custom-form', 'sbp-export-preview', 'btn-copy-sbp-clipboard', 'btn-save-pro-file',
-      'dialog-install-help', 'toast'
+      'dialog-install-help',
+      'dialog-settings', 'chk-pedal-enabled', 'btn-connect-midi', 'btn-add-pedal-switch', 'pedal-bindings-list',
+      'range-pedal-scroll-pct', 'label-pedal-scroll-pct', 'range-pedal-debounce', 'label-pedal-debounce',
+      'chk-pedal-smooth-scroll', 'chk-pedal-wrap-setlist', 'chk-pedal-hud-toast',
+      'pedal-test-monitor', 'pedal-test-dot', 'pedal-test-text', 'btn-reset-pedal-defaults',
+      'toast'
     ];
     for (const id of ids) {
       el[id] = document.getElementById(id);
@@ -101,6 +162,17 @@
         if (p.activeSongId && state.songs.some((s) => s.id === p.activeSongId)) {
           state.activeSongId = p.activeSongId;
         }
+      }
+      const savedPedal = localStorage.getItem(STORAGE_KEYS.PEDAL);
+      if (savedPedal) {
+        const parsedPedal = JSON.parse(savedPedal);
+        state.pedal = {
+          ...getDefaultPedalConfig(),
+          ...parsedPedal,
+          bindings: Array.isArray(parsedPedal.bindings) && parsedPedal.bindings.length > 0
+            ? parsedPedal.bindings
+            : getDefaultPedalConfig().bindings
+        };
       }
     } catch (err) {
       console.warn('Restoring default starter songs:', err);
@@ -139,6 +211,11 @@
         activeSongId: state.activeSongId
       })
     );
+  }
+
+  function savePedalConfig() {
+    localStorage.setItem(STORAGE_KEYS.PEDAL, JSON.stringify(state.pedal));
+    renderPedalStatusPill();
   }
 
   function getActiveSong() {
@@ -266,6 +343,14 @@
 
     el['chk-show-diagrams'].checked = state.showDiagrams;
     el['select-capo-display'].value = state.capoDisplayMode;
+    renderPedalStatusPill();
+  }
+
+  function renderPedalStatusPill() {
+    if (!el['pedal-status-pill']) return;
+    const on = !!state.pedal.enabled;
+    el['pedal-status-pill'].textContent = on ? 'PEDAL ON' : 'PEDAL OFF';
+    el['pedal-status-pill'].classList.toggle('is-off', !on);
   }
 
   function renderStageChart(song, parsed, ctx) {
@@ -856,6 +941,17 @@
       if (el['dialog-import'].open) el['dialog-import'].close();
       if (statusEl) statusEl.textContent = '';
       showToast(`Imported "${file.name}" into ChordPro!`);
+      const savedPedal = localStorage.getItem(STORAGE_KEYS.PEDAL);
+      if (savedPedal) {
+        const parsedPedal = JSON.parse(savedPedal);
+        state.pedal = {
+          ...getDefaultPedalConfig(),
+          ...parsedPedal,
+          bindings: Array.isArray(parsedPedal.bindings) && parsedPedal.bindings.length > 0
+            ? parsedPedal.bindings
+            : getDefaultPedalConfig().bindings
+        };
+      }
     } catch (err) {
       console.error('Import error:', err);
       if (statusEl) statusEl.textContent = `Import error: ${err.message}`;
@@ -932,7 +1028,18 @@
         el['dialog-export-sbp'].close();
         showToast(`Saved "${filename}" for SongBookPro!`);
         return;
-      } catch (err) {
+        const savedPedal = localStorage.getItem(STORAGE_KEYS.PEDAL);
+      if (savedPedal) {
+        const parsedPedal = JSON.parse(savedPedal);
+        state.pedal = {
+          ...getDefaultPedalConfig(),
+          ...parsedPedal,
+          bindings: Array.isArray(parsedPedal.bindings) && parsedPedal.bindings.length > 0
+            ? parsedPedal.bindings
+            : getDefaultPedalConfig().bindings
+        };
+      }
+    } catch (err) {
         if (err && err.name === 'AbortError') return;
       }
     }
@@ -1423,6 +1530,481 @@
 
     window.addEventListener('online', updateNetworkBadge);
     window.addEventListener('offline', updateNetworkBadge);
+
+    bindPedalSettingsEvents();
+  }
+
+  /* ========================================================================
+     Editable Foot Pedal Controller (Bluetooth/USB HID + Web MIDI)
+     ======================================================================== */
+  function renderPedalSettingsModal() {
+    const p = state.pedal;
+    el['chk-pedal-enabled'].checked = !!p.enabled;
+    el['range-pedal-scroll-pct'].value = p.scrollStepPct;
+    el['label-pedal-scroll-pct'].textContent = `${p.scrollStepPct}%`;
+    el['range-pedal-debounce'].value = p.debounceMs;
+    el['label-pedal-debounce'].textContent = `${p.debounceMs}ms`;
+    el['chk-pedal-smooth-scroll'].checked = !!p.smoothScroll;
+    el['chk-pedal-wrap-setlist'].checked = !!p.wrapSetlistAtEdges;
+    el['chk-pedal-hud-toast'].checked = !!p.showHudToast;
+
+    el['btn-connect-midi'].textContent = state.midiConnected ? 'MIDI Connected ✓' : 'Connect MIDI Pedal';
+
+    el['pedal-bindings-list'].innerHTML = '';
+    p.bindings.forEach((b) => {
+      const isLearning = state.learningSwitchId === b.id;
+      const row = document.createElement('div');
+      row.className = `pedal-row ${isLearning ? 'is-learning' : ''}`;
+      row.dataset.switchId = b.id;
+      row.setAttribute('role', 'listitem');
+
+      // 1. Editable Switch Label
+      const labelInput = document.createElement('input');
+      labelInput.type = 'text';
+      labelInput.className = 'input';
+      labelInput.value = b.label;
+      labelInput.placeholder = 'Pedal Name';
+      labelInput.setAttribute('aria-label', 'Pedal switch name');
+      labelInput.addEventListener('input', () => {
+        b.label = labelInput.value;
+        savePedalConfig();
+      });
+
+      // 2. Stomp-to-Learn Trigger Button
+      const learnBtn = document.createElement('button');
+      learnBtn.type = 'button';
+      learnBtn.className = 'pedal-learn-btn';
+      learnBtn.title = 'Click, then stomp your foot pedal or press any key to map';
+      learnBtn.innerHTML = isLearning
+        ? `<span>Stomp Now...</span><span class="pedal-learn-tag">ESC</span>`
+        : `<span>${escapeHtml(b.triggerDisplay || 'Unbound')}</span><span class="pedal-learn-tag">Learn</span>`;
+      learnBtn.addEventListener('click', () => {
+        state.learningSwitchId = state.learningSwitchId === b.id ? null : b.id;
+        renderPedalSettingsModal();
+        if (state.learningSwitchId) {
+          el['pedal-test-text'].textContent = `Listening for "${b.label}" — stomp your pedal or press any key (Esc to cancel)...`;
+        }
+      });
+
+      // 3. Assignable Stage Action Select
+      const actionSelect = document.createElement('select');
+      actionSelect.className = 'select';
+      actionSelect.setAttribute('aria-label', `Action for ${b.label}`);
+      for (const act of PEDAL_ACTIONS) {
+        const opt = document.createElement('option');
+        opt.value = act.value;
+        opt.textContent = act.label;
+        opt.selected = act.value === b.action;
+        actionSelect.appendChild(opt);
+      }
+      actionSelect.addEventListener('change', () => {
+        b.action = actionSelect.value;
+        savePedalConfig();
+      });
+
+      // 4. Delete Switch Button
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'icon-mini-btn danger';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Remove switch';
+      delBtn.addEventListener('click', () => {
+        if (p.bindings.length <= 1) {
+          showToast('Keep at least one pedal switch.');
+          return;
+        }
+        p.bindings = p.bindings.filter((item) => item.id !== b.id);
+        if (state.learningSwitchId === b.id) state.learningSwitchId = null;
+        savePedalConfig();
+        renderPedalSettingsModal();
+      });
+
+      row.append(labelInput, learnBtn, actionSelect, delBtn);
+      el['pedal-bindings-list'].appendChild(row);
+    });
+  }
+
+  function normalizeKeyboardTrigger(event) {
+    // Ignore lone modifier presses when learning
+    if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return null;
+    const base = event.code === 'Space' ? 'Space' : (event.key.length === 1 ? event.key.toUpperCase() : event.key);
+    const mods = [];
+    if (event.ctrlKey) mods.push('Ctrl');
+    if (event.altKey) mods.push('Alt');
+    if (event.shiftKey && base.length > 1) mods.push('Shift');
+    const display = mods.length > 0 ? `${mods.join('+')}+${base}` : base;
+    return {
+      code: `key:${display}`,
+      display
+    };
+  }
+
+  function handleIncomingPedalSignal(triggerCode, triggerDisplay, rawEvent = null) {
+    // 1. If currently in Stomp-to-Learn mode, bind immediately!
+    if (state.learningSwitchId) {
+      const target = state.pedal.bindings.find((b) => b.id === state.learningSwitchId);
+      if (target) {
+        target.triggerCode = triggerCode;
+        target.triggerDisplay = triggerDisplay;
+        state.learningSwitchId = null;
+        savePedalConfig();
+        renderPedalSettingsModal();
+        flashPedalMonitor(`Mapped "${target.label}" → ${triggerDisplay}`);
+      }
+      if (rawEvent) {
+        rawEvent.preventDefault();
+        rawEvent.stopPropagation();
+      }
+      return true;
+    }
+
+    if (!state.pedal.enabled) return false;
+
+    const matched = state.pedal.bindings.find(
+      (b) => b.triggerCode === triggerCode && b.action !== 'none'
+    );
+    if (!matched) return false;
+
+    // Anti-bounce cooldown
+    const now = performance.now();
+    if (now - pedalLastTriggerTs < state.pedal.debounceMs) {
+      if (rawEvent) rawEvent.preventDefault();
+      return true;
+    }
+    pedalLastTriggerTs = now;
+
+    if (rawEvent) {
+      rawEvent.preventDefault();
+    }
+
+    executePedalAction(matched);
+    return true;
+  }
+
+  function flashPedalMonitor(message, switchId = null) {
+    if (el['pedal-test-text']) {
+      el['pedal-test-text'].textContent = `⚡ ${message}`;
+    }
+    if (el['pedal-test-monitor']) {
+      el['pedal-test-monitor'].classList.add('is-flash');
+    }
+    if (switchId) {
+      const row = el['pedal-bindings-list']?.querySelector(`[data-switch-id="${switchId}"]`);
+      if (row) row.classList.add('is-triggered');
+    }
+    clearTimeout(pedalFlashTimer);
+    pedalFlashTimer = setTimeout(() => {
+      el['pedal-test-monitor']?.classList.remove('is-flash');
+      el['pedal-bindings-list']?.querySelectorAll('.is-triggered').forEach((r) => r.classList.remove('is-triggered'));
+    }, 650);
+  }
+
+  function stepSongInSetlistOrLibrary(direction) {
+    const activeSet = state.setlists.find((s) => s.id === state.activeSetlistId);
+    const inSetIdx = activeSet ? activeSet.songIds.indexOf(state.activeSongId) : -1;
+
+    if (activeSet && inSetIdx !== -1) {
+      const targetIdx = inSetIdx + direction;
+      if (targetIdx >= 0 && targetIdx < activeSet.songIds.length) {
+        selectSong(activeSet.songIds[targetIdx]);
+        el['pane-center'].scrollTop = 0;
+        return true;
+      }
+      return false;
+    }
+
+    const libIdx = state.songs.findIndex((s) => s.id === state.activeSongId);
+    const nextLibIdx = libIdx + direction;
+    if (nextLibIdx >= 0 && nextLibIdx < state.songs.length) {
+      selectSong(state.songs[nextLibIdx].id);
+      el['pane-center'].scrollTop = 0;
+      return true;
+    }
+    return false;
+  }
+
+  function jumpChartSection(direction) {
+    const container = el['pane-center'];
+    const sections = Array.from(el['sheet-sections'].querySelectorAll('.chart-section'));
+    if (sections.length === 0) return;
+
+    const currentTop = container.scrollTop;
+    const containerRect = container.getBoundingClientRect();
+    const offsets = sections.map((sec) => sec.getBoundingClientRect().top - containerRect.top + currentTop - 64);
+
+    let targetOffset = null;
+    if (direction > 0) {
+      targetOffset = offsets.find((off) => off > currentTop + 16);
+      if (targetOffset === undefined) targetOffset = container.scrollHeight;
+    } else {
+      for (let i = offsets.length - 1; i >= 0; i--) {
+        if (offsets[i] < currentTop - 16) {
+          targetOffset = Math.max(0, offsets[i]);
+          break;
+        }
+      }
+      if (targetOffset === null) targetOffset = 0;
+    }
+
+    container.scrollTo({
+      top: targetOffset,
+      behavior: state.pedal.smoothScroll ? 'smooth' : 'instant'
+    });
+  }
+
+  function executePedalAction(binding) {
+    const actionMeta = PEDAL_ACTIONS.find((a) => a.value === binding.action);
+    const actionLabel = actionMeta ? actionMeta.label : binding.action;
+    const container = el['pane-center'];
+    const stepPx = Math.max(120, Math.round(container.clientHeight * (state.pedal.scrollStepPct / 100)));
+    const behavior = state.pedal.smoothScroll ? 'smooth' : 'instant';
+
+    let hudNote = `${binding.label}: ${actionLabel}`;
+
+    switch (binding.action) {
+      case 'scroll-down': {
+        const atBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 8;
+        if (atBottom && state.pedal.wrapSetlistAtEdges) {
+          if (stepSongInSetlistOrLibrary(1)) {
+            hudNote = `${binding.label}: Next Song → ${getActiveSong()?.title || ''}`;
+          }
+        } else {
+          container.scrollBy({ top: stepPx, behavior });
+        }
+        break;
+      }
+      case 'scroll-up': {
+        const atTop = container.scrollTop <= 6;
+        if (atTop && state.pedal.wrapSetlistAtEdges) {
+          if (stepSongInSetlistOrLibrary(-1)) {
+            hudNote = `${binding.label}: Prev Song ← ${getActiveSong()?.title || ''}`;
+          }
+        } else {
+          container.scrollBy({ top: -stepPx, behavior });
+        }
+        break;
+      }
+      case 'next-section':
+        jumpChartSection(1);
+        break;
+      case 'prev-section':
+        jumpChartSection(-1);
+        break;
+      case 'next-song':
+        if (stepSongInSetlistOrLibrary(1)) {
+          hudNote = `${binding.label}: ${getActiveSong()?.title || 'Next Song'}`;
+        }
+        break;
+      case 'prev-song':
+        if (stepSongInSetlistOrLibrary(-1)) {
+          hudNote = `${binding.label}: ${getActiveSong()?.title || 'Previous Song'}`;
+        }
+        break;
+      case 'toggle-autoscroll':
+        toggleAutoScroll();
+        hudNote = `${binding.label}: Auto-Scroll ${state.autoScrollActive ? 'ON' : 'OFF'}`;
+        break;
+      case 'toggle-rehearse':
+        state.rehearseMode = !state.rehearseMode;
+        renderTopControlsState();
+        hudNote = `${binding.label}: Rehearse View ${state.rehearseMode ? 'ON' : 'OFF'}`;
+        break;
+      case 'strum-chord': {
+        const song = getActiveSong();
+        const parsed = CE.parseChordProDocument(song ? song.chordPro : '');
+        const ctx = computeMusicalContext(parsed);
+        AF.strumChord(state.selectedPreviewChord, ctx.activeCapo);
+        break;
+      }
+      default:
+        break;
+    }
+
+    flashPedalMonitor(`${binding.triggerDisplay} → ${hudNote}`, binding.id);
+    if (state.pedal.showHudToast && !el['dialog-settings'].open) {
+      showToast(`🦶 ${hudNote}`);
+    }
+  }
+
+  async function connectWebMidiPedals() {
+    if (!('requestMIDIAccess' in navigator)) {
+      showToast('Web MIDI is not supported in this browser — Bluetooth/USB HID keyboard pedals work automatically!');
+      return;
+    }
+    try {
+      const midi = await navigator.requestMIDIAccess();
+      const attachInputs = () => {
+        for (const input of midi.inputs.values()) {
+          input.onmidimessage = (msg) => {
+            const [status, data1, data2] = msg.data;
+            const cmd = status & 0xf0;
+            // Note On with velocity > 0
+            if (cmd === 0x90 && data2 > 0) {
+              handleIncomingPedalSignal(`midi:note:${data1}`, `MIDI Note ${data1}`);
+            } else if (cmd === 0xb0 && data2 >= 64) {
+              // Control Change pedal press (e.g. CC 64 sustain or stompbox CC)
+              handleIncomingPedalSignal(`midi:cc:${data1}`, `MIDI CC ${data1}`);
+            } else if (cmd === 0xc0) {
+              // Program Change foot controller
+              handleIncomingPedalSignal(`midi:pc:${data1}`, `MIDI PC ${data1}`);
+            }
+          };
+        }
+      };
+      attachInputs();
+      midi.onstatechange = attachInputs;
+      state.midiConnected = true;
+      renderPedalSettingsModal();
+      showToast('MIDI Foot Pedal inputs connected!');
+    } catch (err) {
+      showToast('MIDI permission denied or unavailable.');
+    }
+  }
+
+  function bindPedalSettingsEvents() {
+    const openSettings = () => {
+      state.learningSwitchId = null;
+      renderPedalSettingsModal();
+      el['dialog-settings'].showModal();
+    };
+
+    el['btn-open-settings'].addEventListener('click', openSettings);
+    el['pedal-status-pill'].addEventListener('click', openSettings);
+
+    // Prevent Esc from closing the Settings dialog when the user is cancelling Stomp-to-Learn mode
+    el['dialog-settings'].addEventListener('cancel', (e) => {
+      if (state.learningSwitchId) {
+        e.preventDefault();
+        state.learningSwitchId = null;
+        renderPedalSettingsModal();
+        el['pedal-test-text'].textContent = 'Cancelled pedal learn.';
+      }
+    });
+
+    el['dialog-settings'].addEventListener('close', () => {
+      state.learningSwitchId = null;
+    });
+
+    el['chk-pedal-enabled'].addEventListener('change', (e) => {
+      state.pedal.enabled = e.target.checked;
+      savePedalConfig();
+    });
+
+    el['btn-connect-midi'].addEventListener('click', connectWebMidiPedals);
+
+    document.querySelectorAll('[data-pedal-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.pedalPreset;
+        if (PEDAL_PRESETS[key]) {
+          state.pedal.bindings = structuredClone(PEDAL_PRESETS[key]);
+          state.learningSwitchId = null;
+          savePedalConfig();
+          renderPedalSettingsModal();
+          flashPedalMonitor(`Loaded preset: ${btn.textContent}`);
+        }
+      });
+    });
+
+    el['btn-add-pedal-switch'].addEventListener('click', () => {
+      const nextNum = state.pedal.bindings.length + 1;
+      const newId = 'sw-' + Date.now();
+      state.pedal.bindings.push({
+        id: newId,
+        label: `Pedal ${nextNum}`,
+        triggerCode: `key:Digit${Math.min(9, nextNum)}`,
+        triggerDisplay: `Digit${Math.min(9, nextNum)}`,
+        action: 'scroll-down'
+      });
+      state.learningSwitchId = newId;
+      savePedalConfig();
+      renderPedalSettingsModal();
+      el['pedal-test-text'].textContent = `Stomp your pedal now to bind "Pedal ${nextNum}"...`;
+    });
+
+    el['range-pedal-scroll-pct'].addEventListener('input', (e) => {
+      state.pedal.scrollStepPct = Number(e.target.value);
+      el['label-pedal-scroll-pct'].textContent = `${state.pedal.scrollStepPct}%`;
+      savePedalConfig();
+    });
+
+    el['range-pedal-debounce'].addEventListener('input', (e) => {
+      state.pedal.debounceMs = Number(e.target.value);
+      el['label-pedal-debounce'].textContent = `${state.pedal.debounceMs}ms`;
+      savePedalConfig();
+    });
+
+    el['chk-pedal-smooth-scroll'].addEventListener('change', (e) => {
+      state.pedal.smoothScroll = e.target.checked;
+      savePedalConfig();
+    });
+
+    el['chk-pedal-wrap-setlist'].addEventListener('change', (e) => {
+      state.pedal.wrapSetlistAtEdges = e.target.checked;
+      savePedalConfig();
+    });
+
+    el['chk-pedal-hud-toast'].addEventListener('change', (e) => {
+      state.pedal.showHudToast = e.target.checked;
+      savePedalConfig();
+    });
+
+    el['btn-reset-pedal-defaults'].addEventListener('click', () => {
+      state.pedal = getDefaultPedalConfig();
+      state.learningSwitchId = null;
+      savePedalConfig();
+      renderPedalSettingsModal();
+      flashPedalMonitor('Reset foot pedal settings to factory defaults');
+    });
+
+    // Global Keyboard / Bluetooth HID Foot Pedal Listener
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        // 1. Stomp-to-Learn active inside Settings
+        if (state.learningSwitchId) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            state.learningSwitchId = null;
+            renderPedalSettingsModal();
+            el['pedal-test-text'].textContent = 'Cancelled pedal learn.';
+            return;
+          }
+          const norm = normalizeKeyboardTrigger(e);
+          if (norm) {
+            handleIncomingPedalSignal(norm.code, norm.display, e);
+          }
+          return;
+        }
+
+        // 2. Never hijack typing inside text inputs, textareas, or selects
+        const active = document.activeElement;
+        if (active) {
+          const tag = active.tagName;
+          const isTextInput =
+            tag === 'TEXTAREA' ||
+            tag === 'SELECT' ||
+            active.isContentEditable ||
+            (tag === 'INPUT' && !['checkbox', 'radio', 'range', 'button'].includes(active.type));
+          if (isTextInput) return;
+        }
+
+        // Ignore if another modal (Import / Export) is open, except Settings where Live Test works!
+        if (
+          (el['dialog-import']?.open || el['dialog-export-sbp']?.open || el['dialog-install-help']?.open) &&
+          !el['dialog-settings']?.open
+        ) {
+          return;
+        }
+
+        if (e.repeat) return; // Ignore held key auto-repeat from sustained pedal press
+
+        const norm = normalizeKeyboardTrigger(e);
+        if (!norm) return;
+        handleIncomingPedalSignal(norm.code, norm.display, e);
+      },
+      true
+    );
   }
 
   function insertAtEditorCursor(snippet) {

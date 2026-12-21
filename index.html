@@ -36,6 +36,7 @@
           <span class="brand-hyfen">hyFen8ed</span>
           <span class="brand-title">CHORD CHARTS</span>
           <span class="offline-pill" id="pwa-status-pill" title="Works 100% offline">OFFLINE READY</span>
+          <button type="button" class="offline-pill pedal-pill" id="pedal-status-pill" title="Foot Pedal active — click to edit Foot Pedal Settings">PEDAL ON</button>
         </div>
         <p class="brand-sub">Charts. Setlists. Rehearse. · Standard Tuning &amp; SongBookPro Studio</p>
       </div>
@@ -50,6 +51,9 @@
       </button>
       <button type="button" class="btn btn-ghost" id="btn-print-pdf" title="Export or print clean paginated PDF chart">
         <span>Export PDF</span>
+      </button>
+      <button type="button" class="btn btn-ghost" id="btn-open-settings" title="App Settings &amp; Editable Foot Pedal Controls">
+        <span>⚙ Settings</span>
       </button>
       <button type="button" class="btn btn-primary" id="btn-export-sbp" title="Export .pro file for SongBookPro (add to sbp)">
         <span>Export .pro (SBP)</span>
@@ -491,6 +495,95 @@
       <div class="modal-actions">
         <form method="dialog">
           <button type="submit" class="btn btn-primary" autofocus>Got It</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 4. Settings & Editable Foot Pedal Modal -->
+  <dialog id="dialog-settings" closedby="any" aria-labelledby="dialog-settings-title">
+    <div class="modal-shell settings-modal-shell">
+      <div class="modal-header">
+        <h1 id="dialog-settings-title">Settings &amp; Foot Pedal Controller</h1>
+        <form method="dialog">
+          <button type="submit" class="icon-close-btn" aria-label="Close settings dialog">✕</button>
+        </form>
+      </div>
+
+      <p class="modal-desc">
+        Map any Bluetooth / USB HID pedal (AirTurn, PageFlip, iRig BlueTurn, Donner, M-VAVE) or USB / Bluetooth MIDI controller to hands-free stage actions.
+      </p>
+
+      <!-- Master Toggle & MIDI Connect -->
+      <div class="pedal-top-bar">
+        <label class="checkbox-row pedal-master-toggle">
+          <input type="checkbox" id="chk-pedal-enabled" checked>
+          <span><strong>Enable Foot Pedal Controls</strong> (active whenever not typing in text fields)</span>
+        </label>
+        <button type="button" class="btn btn-sm btn-accent-outline" id="btn-connect-midi" title="Enable USB or Bluetooth MIDI foot controllers">
+          Connect MIDI Pedal
+        </button>
+      </div>
+
+      <!-- Quick Hardware Presets -->
+      <div class="pedal-presets-block">
+        <span class="field-label-inline">Quick Pedal Presets:</span>
+        <div class="pedal-preset-chips">
+          <button type="button" class="chip-btn" data-pedal-preset="pgup-pgdn">PageUp / PageDown</button>
+          <button type="button" class="chip-btn" data-pedal-preset="up-down">Up / Down Arrows</button>
+          <button type="button" class="chip-btn" data-pedal-preset="left-right">Left / Right Arrows</button>
+          <button type="button" class="chip-btn" data-pedal-preset="space-back">Space / Backspace</button>
+          <button type="button" class="chip-btn" data-pedal-preset="4-switch">4-Switch Stage Rig</button>
+        </div>
+      </div>
+
+      <!-- Editable Pedal Switch Mappings -->
+      <div class="pedal-mappings-section">
+        <div class="card-head">
+          <h2>Editable Pedal Switches</h2>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-add-pedal-switch">+ Add Switch</button>
+        </div>
+        <div class="pedal-bindings-list" id="pedal-bindings-list" role="list"></div>
+      </div>
+
+      <!-- Pedal Feel & Stage Behavior -->
+      <div class="pedal-behavior-grid">
+        <label class="field-label">
+          <span>Scroll Step per Stomp: <strong id="label-pedal-scroll-pct" class="mono-val">65%</strong> of screen</span>
+          <input type="range" id="range-pedal-scroll-pct" min="20" max="95" step="5" value="65">
+        </label>
+
+        <label class="field-label">
+          <span>Anti-Bounce Cooldown: <strong id="label-pedal-debounce" class="mono-val">180ms</strong></span>
+          <input type="range" id="range-pedal-debounce" min="50" max="600" step="10" value="180">
+        </label>
+      </div>
+
+      <div class="pedal-checkboxes">
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk-pedal-smooth-scroll" checked>
+          <span>Smooth animated scroll on pedal stomp</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk-pedal-wrap-setlist" checked>
+          <span>At bottom/top of chart, one more stomp jumps to Next / Previous Setlist Song</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk-pedal-hud-toast" checked>
+          <span>Show brief on-screen stomp indicator badge</span>
+        </label>
+      </div>
+
+      <!-- Live Pedal Test Monitor -->
+      <div class="pedal-test-monitor" id="pedal-test-monitor" aria-live="polite">
+        <span class="pedal-test-dot" id="pedal-test-dot"></span>
+        <span id="pedal-test-text">Live Pedal Test: Stomp any mapped pedal (or click "Learn" on a switch above) to test.</span>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="btn-reset-pedal-defaults">Reset Defaults</button>
+        <form method="dialog">
+          <button type="submit" class="btn btn-primary" autofocus>Save &amp; Close</button>
         </form>
       </div>
     </div>
