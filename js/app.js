@@ -88,8 +88,18 @@
     deferredInstallPrompt: null,
     pedal: getDefaultPedalConfig(),
     learningSwitchId: null,
-    midiConnected: false
+    midiConnected: false,
+    columns: {
+      left: { open: true, pinned: false },
+      center: { open: true, pinned: false },
+      right: { open: true, pinned: false }
+    },
+    preRehearseColumns: null
   };
+
+  // Per-song Undo / Redo history: { [songId]: { entries: [{ text, selStart, selEnd, ts }], index: number } }
+  const lyricHistory = {};
+  let isApplyingHistory = false;
 
   let autoScrollRaf = null;
   let autoScrollAccum = 0;
@@ -107,13 +117,17 @@
       'tab-btn-editor', 'tab-btn-library', 'tab-btn-setlists',
       'left-view-editor', 'left-view-library', 'left-view-setlists', 'song-count-badge',
       'input-meta-title', 'input-meta-artist', 'input-meta-tempo', 'input-meta-time',
-      'btn-auto-convert-ug', 'chordpro-textarea', 'save-indicator', 'btn-new-song', 'btn-duplicate-song',
+      'btn-auto-convert-ug', 'btn-lyric-undo', 'btn-lyric-redo', 'chordpro-textarea', 'save-indicator', 'btn-new-song', 'btn-duplicate-song',
       'input-search-songs', 'btn-new-song-lib', 'song-library-list', 'btn-backup-json', 'input-restore-json',
       'select-active-setlist', 'btn-new-setlist', 'btn-delete-setlist',
       'select-add-to-setlist', 'btn-add-song-to-setlist', 'setlist-songs-list',
       'setlist-stepper', 'btn-prev-set-song', 'setlist-pos-label', 'btn-next-set-song',
       'range-font-size', 'label-font-size', 'btn-toggle-columns', 'btn-autoscroll', 'range-scroll-speed',
-      'pane-center', 'chart-sheet', 'sheet-title', 'sheet-artist',
+      'pane-left', 'pane-center', 'pane-center-scroller', 'pane-right',
+      'top-toggle-left', 'top-toggle-center', 'top-toggle-right',
+      'btn-pin-left', 'btn-pin-center', 'btn-pin-right',
+      'btn-shut-left', 'btn-shut-center', 'btn-shut-right',
+      'chart-sheet', 'sheet-title', 'sheet-artist',
       'badge-sung-key', 'badge-capo-wrap', 'badge-capo-label', 'badge-play-shapes', 'badge-tempo-wrap', 'badge-tempo',
       'sheet-form-strip', 'sheet-global-notes', 'sheet-sections',
       'sheet-chord-footer', 'footer-shape-mode-label', 'sheet-chord-diagrams',
@@ -162,6 +176,18 @@
         if (p.activeSongId && state.songs.some((s) => s.id === p.activeSongId)) {
           state.activeSongId = p.activeSongId;
         }
+        if (p.columns && typeof p.columns === 'object') {
+          for (const key of ['left', 'center', 'right']) {
+            if (p.columns[key]) {
+              state.columns[key].open = p.columns[key].open !== false;
+              state.columns[key].pinned = !!p.columns[key].pinned;
+            }
+          }
+          // Guarantee at least one column is open on boot
+          if (!state.columns.left.open && !state.columns.center.open && !state.columns.right.open) {
+            state.columns.center.open = true;
+          }
+        }
       }
       const savedPedal = localStorage.getItem(STORAGE_KEYS.PEDAL);
       if (savedPedal) {
@@ -208,7 +234,8 @@
         twoColumns: state.twoColumns,
         showDiagrams: state.showDiagrams,
         capoDisplayMode: state.capoDisplayMode,
-        activeSongId: state.activeSongId
+        activeSongId: state.activeSongId,
+        columns: state.columns
       })
     );
   }
@@ -268,6 +295,217 @@
     };
   }
 
+  function getCenterScroller() {
+    return el['pane-center-scroller'] || el['pane-center'];
+  }
+
+  /* ========================================================================
+     Lyric Editor Undo / Redo History Engine
+     ======================================================================== */
+  function ensureSongHistory(song) {
+    if (!song) return null;
+    if (!lyricHistory[song.id]) {
+      lyricHistory[song.id] = {
+        entries: [{ text: song.chordPro || '', selStart: 0, selEnd: 0, ts: 0 }],
+        index: 0
+      };
+    }
+    return lyricHistory[song.id];
+  }
+
+  function updateUndoRedoButtons() {
+    if (!el['btn-lyric-undo'] || !el['btn-lyric-redo']) return;
+    const song = getActiveSong();
+    const h = ensureSongHistory(song);
+    if (!h) {
+      el['btn-lyric-undo'].disabled = true;
+      el['btn-lyric-redo'].disabled = true;
+      return;
+    }
+    el['btn-lyric-undo'].disabled = h.index <= 0;
+    el['btn-lyric-redo'].disabled = h.index >= h.entries.length - 1;
+  }
+
+  function recordLyricHistory(song, newText, selStart = null, selEnd = null, coalesce = false) {
+    if (!song || isApplyingHistory) return;
+    const h = ensureSongHistory(song);
+    const ta = el['chordpro-textarea'];
+    const sStart = selStart !== null ? selStart : (ta?.selectionStart ?? newText.length);
+    const sEnd = selEnd !== null ? selEnd : (ta?.selectionEnd ?? sStart);
+    const current = h.entries[h.index];
+
+    if (current && current.text === newText) {
+      current.selStart = sStart;
+      current.selEnd = sEnd;
+      updateUndoRedoButtons();
+      return;
+    }
+
+    // Truncate forward redo stack when a new edit happens
+    if (h.index < h.entries.length - 1) {
+      h.entries = h.entries.slice(0, h.index + 1);
+    }
+
+    const now = Date.now();
+    const addedChar = newText.length === (current?.text.length || 0) + 1
+      ? newText[Math.max(0, sStart - 1)]
+      : '';
+    const isBoundaryChar = addedChar === ' ' || addedChar === '\n' || addedChar === '[' || addedChar === ']' || addedChar === '}';
+
+    if (coalesce && h.index > 0 && !isBoundaryChar && now - current.ts < 480) {
+      current.text = newText;
+      current.selStart = sStart;
+      current.selEnd = sEnd;
+      current.ts = now;
+    } else {
+      h.entries.push({ text: newText, selStart: sStart, selEnd: sEnd, ts: now });
+      if (h.entries.length > 150) {
+        h.entries.shift();
+      }
+      h.index = h.entries.length - 1;
+    }
+    updateUndoRedoButtons();
+  }
+
+  function applyLyricHistoryStep(delta) {
+    const song = getActiveSong();
+    const h = ensureSongHistory(song);
+    if (!song || !h) return;
+    const nextIdx = h.index + delta;
+    if (nextIdx < 0 || nextIdx >= h.entries.length) return;
+
+    isApplyingHistory = true;
+    h.index = nextIdx;
+    const snap = h.entries[h.index];
+    song.chordPro = snap.text;
+    song.updatedAt = new Date().toISOString();
+
+    const ta = el['chordpro-textarea'];
+    ta.value = snap.text;
+    ta.focus();
+    const safeStart = Math.min(snap.selStart ?? snap.text.length, snap.text.length);
+    const safeEnd = Math.min(snap.selEnd ?? safeStart, snap.text.length);
+    ta.setSelectionRange(safeStart, safeEnd);
+
+    syncQuickMetaInputsFromDoc();
+    saveSongs();
+    renderAll();
+    updateUndoRedoButtons();
+    isApplyingHistory = false;
+  }
+
+  /* ========================================================================
+     Independent Column Open / Shut + Pin Controller
+     ======================================================================== */
+  const COLUMN_LABELS = {
+    left: 'Write & Library',
+    center: 'Live Stage Chart',
+    right: 'Transpose & Tools'
+  };
+
+  function renderColumnsLayout() {
+    const cols = state.columns;
+    const isDesktop = !window.matchMedia('(max-width: 1100px)').matches;
+
+    for (const key of ['left', 'center', 'right']) {
+      const paneEl = el[`pane-${key}`];
+      const topPill = el[`top-toggle-${key}`];
+      const pinBtn = el[`btn-pin-${key}`];
+      const shutBtn = el[`btn-shut-${key}`];
+      const railBtn = paneEl?.querySelector('.pane-collapsed-rail');
+      const colState = cols[key];
+
+      if (paneEl) {
+        paneEl.classList.toggle('is-shut', !colState.open);
+      }
+      if (railBtn) {
+        railBtn.hidden = colState.open;
+      }
+      if (topPill) {
+        topPill.classList.toggle('is-open', colState.open);
+        topPill.classList.toggle('is-pinned', colState.pinned);
+      }
+      if (pinBtn) {
+        pinBtn.setAttribute('aria-pressed', String(colState.pinned));
+        pinBtn.textContent = colState.pinned ? '📌 Pinned' : '📌 Pin';
+      }
+      if (shutBtn) {
+        shutBtn.classList.toggle('is-locked', colState.pinned);
+        shutBtn.title = colState.pinned
+          ? `${COLUMN_LABELS[key]} is pinned open — unpin first to shut`
+          : `Shut ${COLUMN_LABELS[key]} column`;
+      }
+    }
+
+    if (isDesktop && el['studio-grid']) {
+      const L = cols.left.open;
+      const C = cols.center.open;
+      const R = cols.right.open;
+      let tracks = '';
+
+      if (L && C && R) {
+        tracks = '370px minmax(0, 1fr) 355px';
+      } else if (L && C && !R) {
+        tracks = 'minmax(340px, 410px) minmax(0, 1fr) 38px';
+      } else if (!L && C && R) {
+        tracks = '38px minmax(0, 1fr) 355px';
+      } else if (!L && C && !R) {
+        tracks = '38px minmax(0, 1fr) 38px';
+      } else if (L && !C && R) {
+        tracks = 'minmax(0, 1.3fr) 38px minmax(320px, 0.85fr)';
+      } else if (L && !C && !R) {
+        tracks = 'minmax(0, 1fr) 38px 38px';
+      } else if (!L && !C && R) {
+        tracks = '38px 38px minmax(0, 1fr)';
+      } else {
+        cols.center.open = true;
+        tracks = '38px minmax(0, 1fr) 38px';
+      }
+      el['studio-grid'].style.gridTemplateColumns = tracks;
+    } else if (el['studio-grid']) {
+      el['studio-grid'].style.gridTemplateColumns = '';
+    }
+  }
+
+  function setColumnOpen(colKey, shouldOpen) {
+    const col = state.columns[colKey];
+    if (!col) return;
+
+    if (!shouldOpen) {
+      if (col.pinned) {
+        showToast(`📌 ${COLUMN_LABELS[colKey]} is pinned open — unpin it first to shut.`);
+        return;
+      }
+      const openCount = ['left', 'center', 'right'].filter((k) => state.columns[k].open).length;
+      if (openCount <= 1) {
+        showToast('Keep at least one column open.');
+        return;
+      }
+      col.open = false;
+    } else {
+      col.open = true;
+    }
+
+    savePrefs();
+    renderColumnsLayout();
+  }
+
+  function toggleColumnPin(colKey) {
+    const col = state.columns[colKey];
+    if (!col) return;
+    col.pinned = !col.pinned;
+    if (col.pinned && !col.open) {
+      col.open = true;
+    }
+    savePrefs();
+    renderColumnsLayout();
+    showToast(
+      col.pinned
+        ? `📌 Pinned "${COLUMN_LABELS[colKey]}" open`
+        : `Unpinned "${COLUMN_LABELS[colKey]}"`
+    );
+  }
+
   function selectSong(songId) {
     const song = state.songs.find((s) => s.id === songId);
     if (!song) return;
@@ -276,8 +514,10 @@
     state.capoOverride = null;
     savePrefs();
 
+    ensureSongHistory(song);
     el['chordpro-textarea'].value = song.chordPro;
     syncQuickMetaInputsFromDoc();
+    updateUndoRedoButtons();
     renderAll();
   }
 
@@ -344,6 +584,8 @@
     el['chk-show-diagrams'].checked = state.showDiagrams;
     el['select-capo-display'].value = state.capoDisplayMode;
     renderPedalStatusPill();
+    renderColumnsLayout();
+    updateUndoRedoButtons();
   }
 
   function renderPedalStatusPill() {
@@ -620,8 +862,10 @@
   function updateSongCapoDirective(newCapo) {
     const song = getActiveSong();
     if (!song) return;
+    ensureSongHistory(song);
     song.chordPro = upsertChordProDirective(song.chordPro, 'capo', newCapo > 0 ? String(newCapo) : '');
     el['chordpro-textarea'].value = song.chordPro;
+    recordLyricHistory(song, song.chordPro, null, null, false);
     saveSongs();
   }
 
@@ -1076,7 +1320,7 @@
         autoScrollAccum += pxPerSec * dt;
         if (autoScrollAccum >= 1) {
           const whole = Math.floor(autoScrollAccum);
-          el['pane-center'].scrollTop += whole;
+          getCenterScroller().scrollTop += whole;
           autoScrollAccum -= whole;
         }
         autoScrollRaf = requestAnimationFrame(step);
@@ -1132,24 +1376,78 @@
       });
     });
 
-    // Live ChordPro Editor
+    // Live ChordPro Editor + Unified Undo/Redo
     el['chordpro-textarea'].addEventListener('input', () => {
       const song = getActiveSong();
       if (!song) return;
+      ensureSongHistory(song);
       song.chordPro = el['chordpro-textarea'].value;
       song.updatedAt = new Date().toISOString();
+      recordLyricHistory(
+        song,
+        song.chordPro,
+        el['chordpro-textarea'].selectionStart,
+        el['chordpro-textarea'].selectionEnd,
+        true
+      );
       syncQuickMetaInputsFromDoc();
       saveSongs();
       renderAll();
     });
+
+    el['chordpro-textarea'].addEventListener('keydown', (e) => {
+      const isMod = e.ctrlKey || e.metaKey;
+      if (!isMod) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        applyLyricHistoryStep(-1);
+      } else if (k === 'y' || (k === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        applyLyricHistoryStep(1);
+      }
+    });
+
+    el['btn-lyric-undo'].addEventListener('click', () => applyLyricHistoryStep(-1));
+    el['btn-lyric-redo'].addEventListener('click', () => applyLyricHistoryStep(1));
+
+    // Column Open / Shut & Pin Listeners
+    document.querySelectorAll('[data-col-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.colToggle;
+        setColumnOpen(key, !state.columns[key].open);
+      });
+    });
+
+    document.querySelectorAll('[data-col-shut]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setColumnOpen(btn.dataset.colShut, false);
+      });
+    });
+
+    document.querySelectorAll('[data-col-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setColumnOpen(btn.dataset.colOpen, true);
+      });
+    });
+
+    document.querySelectorAll('[data-col-pin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        toggleColumnPin(btn.dataset.colPin);
+      });
+    });
+
+    window.addEventListener('resize', renderColumnsLayout);
 
     // Quick Metadata Sync -> ChordPro directives
     const bindMetaField = (inputEl, tagPattern) => {
       inputEl.addEventListener('input', () => {
         const song = getActiveSong();
         if (!song) return;
+        ensureSongHistory(song);
         song.chordPro = upsertChordProDirective(song.chordPro, tagPattern, inputEl.value);
         el['chordpro-textarea'].value = song.chordPro;
+        recordLyricHistory(song, song.chordPro, null, null, true);
         saveSongs();
         renderAll();
       });
@@ -1170,11 +1468,13 @@
     el['btn-auto-convert-ug'].addEventListener('click', () => {
       const song = getActiveSong();
       if (!song) return;
+      ensureSongHistory(song);
       song.chordPro = CE.convertRawToChordPro(el['chordpro-textarea'].value, {
         title: el['input-meta-title'].value || 'Untitled Song',
         artist: el['input-meta-artist'].value || 'Kyle Holloway'
       });
       el['chordpro-textarea'].value = song.chordPro;
+      recordLyricHistory(song, song.chordPro, 0, 0, false);
       syncQuickMetaInputsFromDoc();
       saveSongs();
       renderAll();
@@ -1300,8 +1600,7 @@
     });
 
     el['btn-rehearse-mode'].addEventListener('click', () => {
-      state.rehearseMode = !state.rehearseMode;
-      renderTopControlsState();
+      toggleRehearseModeRespectingPins();
     });
 
     el['btn-autoscroll'].addEventListener('click', toggleAutoScroll);
@@ -1707,7 +2006,7 @@
       const targetIdx = inSetIdx + direction;
       if (targetIdx >= 0 && targetIdx < activeSet.songIds.length) {
         selectSong(activeSet.songIds[targetIdx]);
-        el['pane-center'].scrollTop = 0;
+        getCenterScroller().scrollTop = 0;
         return true;
       }
       return false;
@@ -1717,14 +2016,14 @@
     const nextLibIdx = libIdx + direction;
     if (nextLibIdx >= 0 && nextLibIdx < state.songs.length) {
       selectSong(state.songs[nextLibIdx].id);
-      el['pane-center'].scrollTop = 0;
+      getCenterScroller().scrollTop = 0;
       return true;
     }
     return false;
   }
 
   function jumpChartSection(direction) {
-    const container = el['pane-center'];
+    const container = getCenterScroller();
     const sections = Array.from(el['sheet-sections'].querySelectorAll('.chart-section'));
     if (sections.length === 0) return;
 
@@ -1755,7 +2054,7 @@
   function executePedalAction(binding) {
     const actionMeta = PEDAL_ACTIONS.find((a) => a.value === binding.action);
     const actionLabel = actionMeta ? actionMeta.label : binding.action;
-    const container = el['pane-center'];
+    const container = getCenterScroller();
     const stepPx = Math.max(120, Math.round(container.clientHeight * (state.pedal.scrollStepPct / 100)));
     const behavior = state.pedal.smoothScroll ? 'smooth' : 'instant';
 
@@ -1805,8 +2104,7 @@
         hudNote = `${binding.label}: Auto-Scroll ${state.autoScrollActive ? 'ON' : 'OFF'}`;
         break;
       case 'toggle-rehearse':
-        state.rehearseMode = !state.rehearseMode;
-        renderTopControlsState();
+        toggleRehearseModeRespectingPins();
         hudNote = `${binding.label}: Rehearse View ${state.rehearseMode ? 'ON' : 'OFF'}`;
         break;
       case 'strum-chord': {
@@ -2007,7 +2305,33 @@
     );
   }
 
+  function toggleRehearseModeRespectingPins() {
+    state.rehearseMode = !state.rehearseMode;
+    if (state.rehearseMode) {
+      state.preRehearseColumns = {
+        leftOpen: state.columns.left.open,
+        centerOpen: state.columns.center.open,
+        rightOpen: state.columns.right.open
+      };
+      state.columns.center.open = true;
+      if (!state.columns.left.pinned) state.columns.left.open = false;
+      if (!state.columns.right.pinned) state.columns.right.open = false;
+    } else if (state.preRehearseColumns) {
+      if (!state.columns.left.pinned) state.columns.left.open = state.preRehearseColumns.leftOpen;
+      if (!state.columns.center.pinned) state.columns.center.open = state.preRehearseColumns.centerOpen;
+      if (!state.columns.right.pinned) state.columns.right.open = state.preRehearseColumns.rightOpen;
+      if (!state.columns.left.open && !state.columns.center.open && !state.columns.right.open) {
+        state.columns.center.open = true;
+      }
+      state.preRehearseColumns = null;
+    }
+    savePrefs();
+    renderTopControlsState();
+  }
+
   function insertAtEditorCursor(snippet) {
+    const song = getActiveSong();
+    if (song) ensureSongHistory(song);
     const ta = el['chordpro-textarea'];
     ta.focus();
     const start = ta.selectionStart ?? ta.value.length;
@@ -2017,7 +2341,13 @@
     ta.value = before + snippet + after;
     const cursorOffset = snippet === '[]' ? start + 1 : start + snippet.length;
     ta.setSelectionRange(cursorOffset, cursorOffset);
-    ta.dispatchEvent(new Event('input'));
+    if (song) {
+      song.chordPro = ta.value;
+      recordLyricHistory(song, song.chordPro, cursorOffset, cursorOffset, false);
+      syncQuickMetaInputsFromDoc();
+      saveSongs();
+      renderAll();
+    }
   }
 
   function updateNetworkBadge() {
@@ -2055,6 +2385,7 @@
 
     const initialSong = getActiveSong();
     if (initialSong) {
+      ensureSongHistory(initialSong);
       el['chordpro-textarea'].value = initialSong.chordPro;
       syncQuickMetaInputsFromDoc();
     }

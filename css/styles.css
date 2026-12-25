@@ -253,13 +253,7 @@ textarea:focus {
   overflow: hidden;
 }
 
-/* Rehearse / Stage Fullscreen Mode hides sidebars */
-body.is-rehearse-mode .studio-grid {
-  grid-template-columns: 1fr;
-}
-
-body.is-rehearse-mode .pane-left,
-body.is-rehearse-mode .pane-right,
+/* Rehearse / Stage Mode hides mobile tab bar while dynamic JS respects Pinned columns */
 body.is-rehearse-mode .mobile-tabs {
   display: none !important;
 }
@@ -1736,5 +1730,233 @@ dialog::backdrop {
   }
   .pedal-behavior-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ================= UNDO / REDO & COLLAPSIBLE / PINNABLE COLUMNS ================= */
+.col-quick-toggles {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.col-pill {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 5px 9px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s ease;
+}
+
+.col-pill:hover {
+  color: var(--text-pure);
+}
+
+.col-pill.is-open {
+  background: var(--bg-elevated);
+  color: var(--lime);
+  border-color: var(--lime-border);
+}
+
+.col-pill.is-pinned::after {
+  content: "📌";
+  font-size: 10px;
+}
+
+/* Pane Chrome Header (Pin + Shut) */
+.pane-chrome-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #050805;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.pane-chrome-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.pane-chrome-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pane-pin-btn,
+.pane-shut-btn {
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pane-pin-btn:hover,
+.pane-shut-btn:hover:not(:disabled) {
+  color: var(--text-pure);
+  border-color: var(--lime-border);
+}
+
+.pane-pin-btn[aria-pressed="true"] {
+  background: var(--lime-dim);
+  color: var(--lime);
+  border-color: var(--lime);
+  box-shadow: 0 0 8px rgba(0, 253, 5, 0.22);
+}
+
+.pane-shut-btn:disabled,
+.pane-shut-btn.is-locked {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.pane-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pane-right {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.pane-left,
+.pane-center {
+  overflow: hidden;
+}
+
+.pane-body-right {
+  padding: 12px;
+  gap: 12px;
+}
+
+.pane-body-center {
+  overflow-y: auto;
+}
+
+/* Collapsed Slim Vertical Dock Rail */
+.pane.is-shut {
+  overflow: hidden;
+  background: #050805;
+}
+
+.pane.is-shut .pane-chrome-bar,
+.pane.is-shut .pane-body {
+  display: none !important;
+}
+
+.pane-collapsed-rail {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  background: #050805;
+  color: var(--text-muted);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 0;
+  gap: 14px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pane-collapsed-rail:hover {
+  background: rgba(0, 253, 5, 0.08);
+  color: var(--lime);
+}
+
+.rail-arrow {
+  font-size: 12px;
+  color: var(--lime);
+}
+
+.rail-label {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Undo / Redo Toolbar Buttons */
+.undo-redo-group {
+  display: inline-flex;
+  gap: 4px;
+  margin-right: 4px;
+  padding-right: 6px;
+  border-right: 1px solid var(--border);
+}
+
+.undo-redo-btn {
+  font-weight: 800;
+  border-color: var(--border-strong);
+  color: var(--text-pure);
+}
+
+.undo-redo-btn:not(:disabled):hover {
+  background: var(--lime-dim);
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.undo-redo-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+@media (max-width: 1100px) {
+  .col-quick-toggles,
+  .pane-chrome-bar,
+  .pane-collapsed-rail {
+    display: none !important;
+  }
+  .pane.is-shut .pane-body {
+    display: flex !important;
+  }
+}
+
+@media print {
+  .pane-chrome-bar,
+  .pane-collapsed-rail,
+  .col-quick-toggles {
+    display: none !important;
+  }
+  .pane-body,
+  .pane-body-center {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
   }
 }

@@ -43,6 +43,17 @@
     </div>
 
     <div class="topbar-actions">
+      <div class="col-quick-toggles" role="group" aria-label="Toggle workspace columns">
+        <button type="button" class="col-pill is-open" id="top-toggle-left" data-col-toggle="left" title="Open or shut Write &amp; Library column">
+          <span>Write</span>
+        </button>
+        <button type="button" class="col-pill is-open" id="top-toggle-center" data-col-toggle="center" title="Open or shut Live Chart column">
+          <span>Chart</span>
+        </button>
+        <button type="button" class="col-pill is-open" id="top-toggle-right" data-col-toggle="right" title="Open or shut Transpose &amp; Tools column">
+          <span>Tools</span>
+        </button>
+      </div>
       <button type="button" class="btn btn-ghost" id="btn-open-import" title="Import PDF, Ultimate Guitar text, or .pro file">
         <span>Import PDF / UG</span>
       </button>
@@ -76,6 +87,26 @@
 
     <!-- ================= LEFT PANE: LIBRARY, SETLISTS & SOURCE EDITOR ================= -->
     <aside class="pane pane-left no-print" id="pane-left" aria-label="Library and ChordPro Editor">
+      <!-- Collapsed Slim Rail (shown when column is shut) -->
+      <button type="button" class="pane-collapsed-rail" data-col-open="left" hidden title="Open Write &amp; Library column">
+        <span class="rail-arrow">▶</span>
+        <span class="rail-label">WRITE &amp; LIBRARY</span>
+      </button>
+
+      <!-- Open Column Chrome Header with Pin & Shut -->
+      <div class="pane-chrome-bar">
+        <span class="pane-chrome-title">Write &amp; Library</span>
+        <div class="pane-chrome-actions">
+          <button type="button" class="pane-pin-btn" id="btn-pin-left" data-col-pin="left" aria-pressed="false" title="Pin column to keep it open and prevent shutting">
+            📌 Pin
+          </button>
+          <button type="button" class="pane-shut-btn" id="btn-shut-left" data-col-shut="left" title="Shut Write &amp; Library column">
+            ◀ Shut
+          </button>
+        </div>
+      </div>
+
+      <div class="pane-body">
       <div class="subtabs" role="tablist" aria-label="Left panel mode">
         <button type="button" role="tab" aria-selected="true" class="subtab is-active" id="tab-btn-editor" data-left-tab="editor">
           Write / Edit
@@ -110,6 +141,10 @@
         </div>
 
         <div class="editor-quick-bar" aria-label="Quick ChordPro helpers">
+          <div class="undo-redo-group" role="group" aria-label="Lyric editor history">
+            <button type="button" class="chip-btn undo-redo-btn" id="btn-lyric-undo" disabled title="Undo lyric edit (Ctrl+Z)">↶ Undo</button>
+            <button type="button" class="chip-btn undo-redo-btn" id="btn-lyric-redo" disabled title="Redo lyric edit (Ctrl+Y / Ctrl+Shift+Z)">↷ Redo</button>
+          </div>
           <button type="button" class="chip-btn" data-insert-snippet="{c: Verse 1}&#10;">+ Verse</button>
           <button type="button" class="chip-btn" data-insert-snippet="{c: Chorus}&#10;">+ Chorus</button>
           <button type="button" class="chip-btn" data-insert-snippet="{c: Bridge}&#10;">+ Bridge</button>
@@ -169,10 +204,29 @@
 
         <ol class="setlist-items" id="setlist-songs-list"></ol>
       </section>
+      </div>
     </aside>
 
     <!-- ================= CENTER PANE: LIVE STAGE CHART & PRINT SHEET ================= -->
     <section class="pane pane-center" id="pane-center" aria-label="Live Chord Chart">
+      <button type="button" class="pane-collapsed-rail no-print" data-col-open="center" hidden title="Open Live Chart column">
+        <span class="rail-arrow">▶</span>
+        <span class="rail-label">LIVE CHART</span>
+      </button>
+
+      <div class="pane-chrome-bar no-print">
+        <span class="pane-chrome-title">Live Stage Chart</span>
+        <div class="pane-chrome-actions">
+          <button type="button" class="pane-pin-btn" id="btn-pin-center" data-col-pin="center" aria-pressed="false" title="Pin Live Chart open so it cannot be shut">
+            📌 Pin
+          </button>
+          <button type="button" class="pane-shut-btn" id="btn-shut-center" data-col-shut="center" title="Shut Live Chart column">
+            ✕ Shut
+          </button>
+        </div>
+      </div>
+
+      <div class="pane-body pane-body-center" id="pane-center-scroller">
       <!-- Stage Controls Bar (No Print) -->
       <div class="stage-toolbar no-print">
         <div class="stage-nav-group" id="setlist-stepper" hidden>
@@ -242,10 +296,29 @@
           <div class="sheet-chord-diagrams" id="sheet-chord-diagrams"></div>
         </footer>
       </article>
+      </div>
     </section>
 
     <!-- ================= RIGHT PANE: TRANSPOSE, CAPO, FORM, PALETTE & NOTES ================= -->
     <aside class="pane pane-right no-print" id="pane-right" aria-label="Musical Inspector">
+      <button type="button" class="pane-collapsed-rail" data-col-open="right" hidden title="Open Transpose &amp; Tools column">
+        <span class="rail-arrow">◀</span>
+        <span class="rail-label">TRANSPOSE &amp; TOOLS</span>
+      </button>
+
+      <div class="pane-chrome-bar">
+        <span class="pane-chrome-title">Transpose &amp; Tools</span>
+        <div class="pane-chrome-actions">
+          <button type="button" class="pane-pin-btn" id="btn-pin-right" data-col-pin="right" aria-pressed="false" title="Pin column to keep it open and prevent shutting">
+            📌 Pin
+          </button>
+          <button type="button" class="pane-shut-btn" id="btn-shut-right" data-col-shut="right" title="Shut Transpose &amp; Tools column">
+            Shut ▶
+          </button>
+        </div>
+      </div>
+
+      <div class="pane-body pane-body-right">
 
       <!-- 1. Instant Key Picker -->
       <section class="inspector-card">
@@ -381,6 +454,7 @@
         </form>
       </section>
 
+      </div>
     </aside>
   </main>
 
